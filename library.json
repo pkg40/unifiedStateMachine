@@ -1,0 +1,44 @@
+{
+    "name": "unifiedStateMachine",
+    "version": "1.0.0",
+    "description": "A flexible hybrid state machine library supporting both compile-time (PROGMEM) and runtime state/transition tables with wildcard matching, persistence, and comprehensive statistics tracking",
+    "keywords": [
+        "state machine",
+        "fsm",
+        "finite state machine",
+        "menu system",
+        "embedded",
+        "esp32",
+        "progmem",
+        "hybrid"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/pkg40/unifiedStateMachine.git"
+    },
+    "authors": [
+        {
+            "name": "pkg40",
+            "maintainer": true
+        }
+    ],
+    "license": "MIT",
+    "frameworks": ["arduino"],
+    "platforms": ["espressif32", "native"],
+    "headers": "unifiedStateMachine.hpp",
+    "export": {
+        "include": [
+            "src/*",
+            "README.md",
+            "library.json",
+            "LICENSE"
+        ],
+        "exclude": [
+            "test/*",
+            "docs/*",
+            ".pio/*",
+            "platformio.ini"
+        ]
+    }
+}
+

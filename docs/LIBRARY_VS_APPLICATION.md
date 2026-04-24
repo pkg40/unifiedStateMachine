@@ -10,7 +10,7 @@ The library provides:
 
 1. **State machine engine** - Table searching, state transitions, event processing
 2. **Storage mechanisms** - PROGMEM and runtime table support
-3. **Handler dispatch** - Calls `handlerBase::runHandler(handlerID, op1, op2, op3)`
+3. **Handler dispatch** - Calls `baseHandler::runHandler(handlerID, op1, op2, op3)`
 4. **Validation framework** - Optional validation with error reporting
 5. **Statistics** - Transition counting, timing, error tracking
 6. **Scoreboard** - State visit tracking
@@ -63,7 +63,7 @@ enum MENU_t : uint8_t {
 };
 
 // Application defines handlers
-class myHandler : public handlerBase {
+class myHandler : public baseHandler {
     bool runHandler(int handlerID, int op1, int op2, int op3) override {
         switch(handlerID) {
             case HANDLER_LOAD: return handlerLoad(op1, op2, op3);

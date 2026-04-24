@@ -45,8 +45,8 @@ A unified state machine library that combines the best of both legacy and improv
 
 ### ✅ Simple Handler Registry
 - ID-based (0-255) - no function pointers or factories
-- Integrates with existing handlerBase system
-- Calls `handlerBase::runHandler(handlerID, op1, op2, op3)`
+- Integrates with existing baseHandler system
+- Calls `baseHandler::runHandler(handlerID, op1, op2, op3)`
 
 ### ✅ Safety Features from Improved Version
 - Optional validation (can be disabled for performance)
@@ -66,7 +66,7 @@ A unified state machine library that combines the best of both legacy and improv
 
 ```cpp
 #include <unifiedStateMachine.hpp>
-#include <handlerBase.hpp>
+#include <baseHandler.hpp>
 
 // Existing PROGMEM tables
 extern const stateTable PROGMEM myStateTable[];
@@ -120,7 +120,7 @@ lib_deps =
 
 ## Notes
 
-- Handler execution requires `handlerBase` to be available at link time
+- Handler execution requires `baseHandler` to be available at link time
 - Runtime tables are searched before PROGMEM tables (first match wins)
 - Validation can be disabled for performance-critical applications
 - All legacy API methods are preserved for backward compatibility

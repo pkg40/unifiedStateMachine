@@ -35,7 +35,7 @@ typedef enum {
     LOG_CAT_HANDLER,
     LOG_CAT_EEPROM,
     LOG_CAT_ESP_NOW,
-    LOG_CAT_MAX = LOG_CAT_ESP_NOW + 2
+    LOG_CAT_MAX = LOG_CAT_ESP_NOW + 1
 } logCategory_t;
 
 // Stub logging macros - do nothing in test builds

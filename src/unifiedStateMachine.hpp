@@ -1,22 +1,127 @@
 /* ************************************************************************************
  * unifiedStateMachine.hpp
  ************************************************************************************
- * Copyright (c)       2016-2025 Peter K  Green            - pkg40@yahoo.com
+ * Unified State Machine Implementation - Default Implementation
+ * 
+ * Merges legacy stateMachine and improved staticImprovedStateMachine capabilities
+ * into a single, flexible state machine supporting both compile-time and runtime
+ * state table management.
  ************************************************************************************
- * Unified State Machine Implementation
- * 
- * Default implementation of iUnifiedStateMachine interface.
- * Unifies legacy stateMachine and improved staticImprovedStateMachine:
- * - Uses legacy naming (menuDescriptionTable, menuTable)
- * - Supports PROGMEM tables (compile-time)
- * - Supports runtime tables (dynamic)
- * - Supports both simultaneously (PROGMEM searched first, then runtime)
- * - Simple handler registry (ID-based, 0-255)
- * - Safety features from improved version (validation, error reporting)
- * 
- * This is the default implementation. Alternate implementations can be created
- * by inheriting from iUnifiedStateMachine and providing different algorithms
- * or storage strategies.
+ * Copyright (c)       2016-2025 Peter K Green            - pkg40@yahoo.com
+ ************************************************************************************
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+ * Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+ * PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+ * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+ * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ ************************************************************************************
+ *
+ * ============================================================================
+ * OVERVIEW
+ * ============================================================================
+ *
+ * This unified state machine provides a complete menu/navigation system with:
+ *
+ *   - PROGMEM tables: Compile-time state tables stored in flash (memory efficient)
+ *   - Runtime tables: Dynamic state modification at runtime
+ *   - Hybrid mode: Both PROGMEM and runtime tables active simultaneously
+ *   - Validation: Comprehensive state table validation and error reporting
+ *   - Scoreboard: Test coverage tracking for state transitions
+ *   - Persistence: Save/load state tables to/from JSON configuration
+ *
+ * State Machine Concepts:
+ *
+ *     +-----------+       EVENT      +-----------+
+ *     |  Page 1   | =================>  Page 2   |
+ *     |  Button 0 |  (state table    |  Button 0 |
+ *     +-----------+   transition)    +-----------+
+ *           |                              |
+ *           | BUTTON_PRESS                 | BUTTON_PRESS
+ *           v                              v
+ *     +-----------+                  +-----------+
+ *     |  Page 1   |                  |  Page 2   |
+ *     |  Button 1 |                  |  Button 1 |
+ *     +-----------+                  +-----------+
+ *
+ * Each state is defined by (page, button) pair. State transitions are triggered
+ * by events and defined in the state table. Menu descriptions provide UI text.
+ *
+ * ============================================================================
+ * INITIALIZATION MODES
+ * ============================================================================
+ *
+ * 1. PROGMEM Only (smallest RAM footprint):
+ *    ```cpp
+ *    unifiedStateMachine sm;
+ *    sm.Init(initialState, stateTable, tableLen, menuTable, menuLen);
+ *    ```
+ *
+ * 2. Runtime Only (fully dynamic):
+ *    ```cpp
+ *    sm.InitRuntime(initialState, 64, 32);  // capacity for states/menus
+ *    sm.addTransition({page, btn, event, targetPage, targetBtn, handler});
+ *    sm.addPage({pageId, "Menu Title", buttons[], ...});
+ *    ```
+ *
+ * 3. Hybrid (PROGMEM base + runtime additions):
+ *    ```cpp
+ *    sm.InitHybrid(initialState,
+ *                  progmemStateTable, stateLen,
+ *                  progmemMenuTable, menuLen,
+ *                  runtimeCapacity, menuCapacity);
+ *    // Runtime additions overlay PROGMEM
+ *    sm.addTransition({...});
+ *    ```
+ *
+ * ============================================================================
+ * EVENT PROCESSING
+ * ============================================================================
+ *
+ * The event processing flow:
+ *
+ *   1. Event received (button press, encoder turn, etc.)
+ *   2. Search state table for matching (page, button, event)
+ *   3. If found: execute handler, transition to new state
+ *   4. If not found: check for wildcard (ANY_PAGE, ANY_BUTTON) matches
+ *   5. Update scoreboard for test coverage
+ *
+ * Search order: Runtime tables first, then PROGMEM (runtime can override)
+ *
+ * ============================================================================
+ * HANDLER EXECUTION
+ * ============================================================================
+ *
+ * State transitions can trigger handler execution:
+ *
+ *   - handler_ID in state table row triggers baseHandler::runHandler()
+ *   - Handler receives op1, op2, op3 parameters from state table
+ *   - Handlers registered via setHandlerRegistry()
+ *
+ * ============================================================================
+ * VALIDATION FEATURES
+ * ============================================================================
+ *
+ * When validation is enabled:
+ *
+ *   - validateTransition(): Check for duplicate/conflicting transitions
+ *   - validatePage(): Ensure all referenced pages exist
+ *   - isPageReachable(): Verify pages are navigable
+ *   - hasDanglingStates(): Find unreachable states
+ *   - scanForDuplicateTransitions(): Identify redundant entries
+ *
+ * @see iUnifiedStateMachine.hpp for interface definition
+ * @see unifiedStateMachineTypes.h for data structures
  ************************************************************************************/
 #pragma once
 
@@ -27,8 +132,8 @@
 #include <cstdint>
 
 // Forward declaration for handler registry
-// handlerBase must be defined by the application (typically in handlerBase.hpp)
-class handlerBase;
+// baseHandler must be defined by the application (typically in baseHandler.hpp)
+class baseHandler;
 
 // ============================================================================
 // Unified State Machine Implementation (Default)
@@ -54,7 +159,7 @@ protected:
     struct state _lastState;
     
     // Handler registry (simple ID-based approach)
-    handlerBase* _handlerRegistry;
+    baseHandler* _handlerRegistry;
     
     // Scoreboard (button-aware for coverage testing)
     // Format: [buttonIndex][segmentIndex] - tracks page visits per button
@@ -86,7 +191,14 @@ protected:
 public:
     // Constructor
     unifiedStateMachine();
-    virtual ~unifiedStateMachine() = default;
+    
+    /**
+     * @brief Destructor - frees runtime-allocated state and menu tables
+     * 
+     * MEMORY SAFETY: Required because InitRuntime() and InitHybrid() 
+     * allocate arrays with new[]. Without this, those allocations leak.
+     */
+    virtual ~unifiedStateMachine();
     
     // ========================================================================
     // Interface Implementation - Initialization Methods
@@ -106,7 +218,7 @@ public:
                             size_t runtimeStateTableCapacity = 64,
                             size_t runtimeMenuTableCapacity = 32) override;
     
-    virtual void setHandlerRegistry(handlerBase* registry) override { _handlerRegistry = registry; }
+    virtual void setHandlerRegistry(baseHandler* registry) override { _handlerRegistry = registry; }
     
     // ========================================================================
     // Interface Implementation - Runtime Table Management

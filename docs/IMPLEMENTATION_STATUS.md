@@ -136,7 +136,7 @@ public:
 1. Replace `#include <statemachine.hpp>` with `#include <unifiedStateMachine.hpp>`
 2. Replace `stateMachine` class with `unifiedStateMachine` class
 3. Initialization remains the same: `Init(state, stateTable, len)`
-4. Handler registry: Call `setHandlerRegistry(handlerBase*)` after initialization
+4. Handler registry: Call `setHandlerRegistry(baseHandler*)` after initialization
 5. All other API calls remain the same
 
 ### From staticImprovedStateMachine

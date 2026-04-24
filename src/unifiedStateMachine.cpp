@@ -10,10 +10,10 @@
 #include <Arduino.h>
 #include <cstring>
 #include <logger.hpp>
-// Include handlerBase for full definition when calling methods on handler registry
+// Include baseHandler for full definition when calling methods on handler registry
 // Can be disabled for unit testing with USM_NO_HANDLER_BASE define
 #ifndef USM_NO_HANDLER_BASE
-    #include <handlerBase.hpp>
+    #include <baseHandler.hpp>
 #endif
 // V6.0: Include config provider interface for table persistence
 #include <interface/iConfigProvider.hpp>
@@ -43,6 +43,23 @@ unifiedStateMachine::unifiedStateMachine() {
     memset(_stateScoreboard, 0, sizeof(_stateScoreboard));
     _state = {0};
     _lastState = {0};
+}
+
+// ============================================================================
+// Destructor - Free Runtime Tables
+// ============================================================================
+unifiedStateMachine::~unifiedStateMachine() {
+    // Free runtime-allocated tables (allocated in InitRuntime/InitHybrid)
+    // Safe to delete nullptr, so no check needed
+    delete[] _runtimeStateTable;
+    _runtimeStateTable = nullptr;
+    _runtimeStateTableCapacity = 0;
+    _runtimeStateTableLen = 0;
+    
+    delete[] _runtimeMenuTable;
+    _runtimeMenuTable = nullptr;
+    _runtimeMenuTableCapacity = 0;
+    _runtimeMenuTableLen = 0;
 }
 
 // ============================================================================
@@ -475,6 +492,11 @@ uint16_t unifiedStateMachine::updateState(int16_t index) {
         }
     }
     
+    // Log the transition
+    LOG_INFO(LOG_CAT_STATE, "STATE_TRANSITION: (%u,%u)→(%u,%u) via event=%u handler=%u",
+             _state.page, _state.button, entry.nextPage, entry.nextButton, 
+             entry.event, entry.Action);
+    
     // Calculate redraw mask
     if (_state.page != entry.nextPage) {
         mask = 0xffff;  // Full redraw
@@ -527,21 +549,19 @@ void unifiedStateMachine::actionState(int16_t index, bool verbose) {
     _state.op3 = entry.op3;
     _state.Action = entry.Action;
     
-    // Execute handler if registry available
-    #ifndef USM_NO_HANDLER_BASE
-    if (_handlerRegistry && entry.Action != 0) {
-        // Call handler registry using simple ID-based approach
-        // handlerBase::runHandler(int handlerID, int op1, int op2, int op3)
-        // Note: handlerBase must be available at link time
-        _handlerRegistry->runHandler(entry.Action, entry.op1, entry.op2, entry.op3);
-        _stats.actionExecutions++;
-        
-        if (verbose || _debugModeVerbose) {
-            Serial.printf("Executed handler %d with op1=%d, op2=%d, op3=%d\n",
-                         entry.Action, entry.op1, entry.op2, entry.op3);
-        }
+    // NOTE: Handler execution has been REMOVED from here!
+    // Handlers are now enqueued to gHandlerPacketQueue by onEvent()
+    // and executed later by executeHandlers() to avoid double execution.
+    // The old code was:
+    //   if (_handlerRegistry && entry.Action != 0) {
+    //       _handlerRegistry->runHandler(entry.Action, entry.op1, entry.op2, entry.op3);
+    //   }
+    // This caused handlers to execute TWICE (once here, once in executeHandlers)
+    
+    if (verbose || _debugModeVerbose) {
+        LOG_INFO(LOG_CAT_STATE, "actionState: Stored action %d (op1=%d, op2=%d, op3=%d) for later execution",
+                 entry.Action, entry.op1, entry.op2, entry.op3);
     }
-    #endif
 }
 
 // ============================================================================

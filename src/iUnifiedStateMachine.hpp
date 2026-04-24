@@ -17,7 +17,7 @@
 #include <cstddef>
 
 // Forward declaration
-class handlerBase;
+class baseHandler;
 
 // ============================================================================
 // Validation Results
@@ -87,7 +87,7 @@ public:
                             size_t runtimeMenuTableCapacity = 32) = 0;
     
     // Set handler registry
-    virtual void setHandlerRegistry(handlerBase* registry) = 0;
+    virtual void setHandlerRegistry(baseHandler* registry) = 0;
     
     // ========================================================================
     // Runtime Table Management

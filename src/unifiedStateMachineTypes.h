@@ -208,7 +208,7 @@ do{\
     SAVEM_s(); SAVEM_w();\
     VLOG_INFO(LOG_CAT_HANDLER, "Configuration saved ");\
   }\
-  if (rebootFlag) { PUTM_s("flags", "reboot", "1"); }\
+  if (rebootFlag) { PUTM_s("runtime", "reboot", "1"); }\
 } while(0);
 
 // ============================================================================
